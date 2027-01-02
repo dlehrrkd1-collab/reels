@@ -36,6 +36,7 @@ def ending(acc, line, note):
 
 # ---------- 소품 ----------
 def clock(ctx, x, y, text, night=True):
+    ctx.new_path()
     ctx.set_source_rgb(*(rgb("#1E2446") if night else (1, 1, 1))); ctx.arc(x, y, 90, 0, 2 * math.pi); ctx.fill_preserve()
     ctx.set_source_rgb(.2, .2, .25); ctx.set_line_width(8); ctx.stroke()
     ctx.select_font_face("Noto Sans CJK JP", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
