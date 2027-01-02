@@ -11,7 +11,7 @@ import character as C
 from character import pose_at, arms_to, ease
 from make_reels import W, H, FPS, BOLD, HANDLE, font, emoji_img, hexrgb, music
 
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out_v3")
+OUT = os.environ.get("REELS_OUT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "out_v3")
 INK = (43, 43, 51)
 SR = 44100
 
@@ -311,7 +311,7 @@ class Reel:
                 pop_in(img, el, cx, cy, (lt - at) / 0.25)
             img.alpha_composite(save, (66, 140)); img.alpha_composite(save_t, (136, 140 + (save.height - save_t.height) // 2))
             img.alpha_composite(wm, ((W - wm.width) // 2, 1600))
-            if lt < 0.06 and si > 0:
+            if lt < 0.06 and si > 0 and getattr(self, "flash", True):
                 img.alpha_composite(Image.new("RGBA", (W, H), (255, 255, 255, 90)))
             if fi == 12:
                 img.convert("RGB").save(name + "_cover.jpg", quality=92)

@@ -16,9 +16,11 @@ BLUSH = (1.0, 0.55, 0.6)
 DEFAULT = dict(
     x=540.0, y=1560.0, scale=1.0, dy=0.0, rot=0.0, head_tilt=0.0, chest=1.0, swell=0.0,
     l_sh=0.18, l_el=0.05, r_sh=0.18, r_el=0.05,
-    l_hip=0.06, l_knee=0.0, r_hip=0.06, r_knee=0.0, l_toe=0.0, r_toe=0.0, l_foot=0.0, r_foot=0.0,
+    l_hip=0.06, l_knee=0.0, r_hip=0.06, r_knee=0.0, l_toe=0.0, r_toe=0.0, l_foot=0.0, r_foot=0.0, l_thigh=1.0, r_thigh=1.0, l_shin=1.0, r_shin=1.0, socks=0.0,
     eyes="open", mouth="smile", cheeks=0.0, sweat=0.0, blink=True,
 )
+STYLE = {}  # hair, pants, glasses, gray, cardigan, sock
+
 NUMERIC = {k for k, v in DEFAULT.items() if isinstance(v, float)}
 
 
@@ -81,6 +83,7 @@ def _ellipse(ctx, x, y, rx, ry, fill, stroke=True, lw=6):
 def draw(ctx, pose, shirt, t, held=None):
     """held: callable(ctx, hand_xy, angle, side) — 오른손(화면 오른쪽)에 든 소품."""
     P = pose
+    hair = STYLE.get("hair", HAIR); pants = STYLE.get("pants", PANTS)
     ctx.save()
     ctx.translate(P["x"], P["y"] + P["dy"])
     ctx.scale(P["scale"], P["scale"])
@@ -91,14 +94,21 @@ def draw(ctx, pose, shirt, t, held=None):
     # 다리
     lw = 50 + 26 * P["swell"]
     feet = []
-    for side, hip, knee, toe in ((-1, P["l_hip"], P["l_knee"], P["l_toe"]), (1, P["r_hip"], P["r_knee"], P["r_toe"])):
-        end, ang = _limb(ctx, (side * 42, -330), hip, 170, knee, 160, side, lw, lw - 4, PANTS, PANTS)
-        feet.append((end, ang, side, toe))
-    for end, ang, side, toe in feet:
+    for side, hip, knee, toe, th, sh in ((-1, P["l_hip"], P["l_knee"], P["l_toe"], P["l_thigh"], P["l_shin"]),
+                                         (1, P["r_hip"], P["r_knee"], P["r_toe"], P["r_thigh"], P["r_shin"])):
+        end, ang = _limb(ctx, (side * 42, -330), hip, 170 * th, knee, 160 * sh, side, lw, lw - 4, pants, pants)
+        feet.append((end, ang, side, toe, sh))
+    sock = STYLE.get("sock", (0.85, 0.35, 0.35))
+    shoe = tuple(a + (b - a) * P["socks"] for a, b in zip(SHOE, sock))
+    for end, ang, side, toe, sh in feet:
+        if sh < 0.6:  # 다리를 앞으로 뻗음 → 발바닥이 보임
+            k = (0.6 - sh) / 0.6
+            _ellipse(ctx, end[0], end[1] - 10 * k, 34 + 8 * k, 30 + 26 * k, shoe)
+            continue
         ctx.save(); ctx.translate(*end)
         ctx.rotate(-side * math.sin(ang) * 0.6 + side * 0.15 + P["l_foot" if side < 0 else "r_foot"])
         ctx.scale(1, 1 - 0.45 * toe)
-        _ellipse(ctx, side * 14, 6, 46, 24, SHOE)
+        _ellipse(ctx, side * 14, 6, 46, 24, shoe)
         ctx.restore()
         if P["swell"] > 0.05:  # 붓기 표시
             ctx.set_source_rgba(1, 0.4, 0.4, 0.8 * P["swell"]); ctx.set_line_width(5)
@@ -118,15 +128,21 @@ def draw(ctx, pose, shirt, t, held=None):
     ctx.restore()
     ctx.set_source_rgb(*shirt); ctx.fill_preserve()
     ctx.set_source_rgb(*INKC); ctx.set_line_width(7); ctx.stroke()
+    if STYLE.get("cardigan"):  # 안쪽 셔츠 + 단추
+        ctx.move_to(-34 * c, -578); ctx.line_to(34 * c, -578); ctx.line_to(22 * c, -318); ctx.line_to(-22 * c, -318); ctx.close_path()
+        ctx.set_source_rgb(*STYLE["cardigan"]); ctx.fill_preserve()
+        ctx.set_source_rgb(*INKC); ctx.set_line_width(5); ctx.stroke()
+        for by in (-520, -450, -380):
+            _ellipse(ctx, 40 * c, by, 8, 8, (1, 1, 1), lw=3)
     # 허리띠 느낌
-    ctx.set_source_rgb(*PANTS); ctx.rectangle(-92 * c, -330, 184 * c, 24); ctx.fill()
+    ctx.set_source_rgb(*pants); ctx.rectangle(-92 * c, -330, 184 * c, 24); ctx.fill()
 
     # 머리
     ctx.save()
     ctx.translate(0, -590); ctx.rotate(P["head_tilt"]); ctx.translate(0, 590)
     hx, hy, R = 0, -760, 165
     # 뒷머리 (단발)
-    ctx.set_source_rgb(*HAIR)
+    ctx.set_source_rgb(*hair)
     ctx.arc(hx, hy - 8, R + 18, math.pi, 2 * math.pi)
     ctx.line_to(hx + R + 18, hy + 95)
     ctx.curve_to(hx + R + 18, hy + 130, hx + R - 20, hy + 130, hx + R - 30, hy + 110)
@@ -146,8 +162,12 @@ def draw(ctx, pose, shirt, t, held=None):
     ctx.curve_to(hx - 50, hy - 15, hx - 80, hy - 48, hx - 100, hy - 40)
     ctx.curve_to(hx - 125, hy - 30, hx - R, hy - 10, hx - R - 8, hy + 40)
     ctx.close_path()
-    ctx.set_source_rgb(*HAIR); ctx.fill_preserve()
+    ctx.set_source_rgb(*hair); ctx.fill_preserve()
     ctx.set_source_rgb(*INKC); ctx.set_line_width(6); ctx.stroke()
+    if STYLE.get("gray"):  # 흰머리 결
+        ctx.set_source_rgba(1, 1, 1, 0.55); ctx.set_line_width(7)
+        for a0, r0 in ((1.08, R - 10), (1.3, R - 5), (1.62, R - 12), (1.8, R - 4)):
+            ctx.arc(hx, hy - 8, r0, math.pi * a0, math.pi * (a0 + 0.1)); ctx.stroke()
     # 머리카락 하이라이트
     ctx.set_source_rgba(1, 1, 1, 0.35); ctx.set_line_width(10)
     ctx.arc(hx - 10, hy - 30, R - 35, math.pi * 1.18, math.pi * 1.42); ctx.stroke()
@@ -187,6 +207,13 @@ def draw(ctx, pose, shirt, t, held=None):
             else:
                 _ellipse(ctx, ex, ey, 20, 29, INKC, stroke=False)
                 _ellipse(ctx, ex + 6, ey - 10, 7, 8, (1, 1, 1), stroke=False)
+    if STYLE.get("glasses"):
+        ctx.set_source_rgb(*STYLE["glasses"]); ctx.set_line_width(7)
+        for s in (-1, 1):
+            ctx.new_sub_path(); ctx.arc(hx + s * 62, hy + 14, 44, 0, 2 * math.pi); ctx.stroke()
+        ctx.move_to(hx - 18, hy + 8); ctx.curve_to(hx - 8, hy - 2, hx + 8, hy - 2, hx + 18, hy + 8); ctx.stroke()
+        for s in (-1, 1):
+            ctx.move_to(hx + s * 106, hy + 8); ctx.line_to(hx + s * (R - 2), hy); ctx.stroke()
     # 입
     m = P["mouth"]
     mx, my = hx, hy + 88
